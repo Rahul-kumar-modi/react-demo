@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+
+<title> Babel / React test </title>
+
+<react-root></react-root>
+
+<babel-script hidden with-react>
+  const rootElem = document.querySelector('react-root');
+  const root = ReactDOM.createRoot(rootElem);
+
+  root.render(<h1>Hello, world! I'm React DOM</h1>);
+</babel-script>
+
+
+<script type="importmap">
+{
+  "imports": {
+    "babel-script": "../src/BabelScriptElement.js"
+  }
+}
+</script>
+
+<script type="module">
+  import defineBabelScriptElement from 'babel-script';
+
+  defineBabelScriptElement();
+</script>
+
+</html>

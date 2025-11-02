@@ -1,0 +1,11 @@
+{
+  "devDependencies": {
+    "eslint": "^9.39.0",
+    "neostandard": "^0.12.2",
+    "servor": "^4.0.2"
+  },
+  "scripts": {
+    "start": "npx servor",
+    "lint": "npx eslint ."
+  }
+}
