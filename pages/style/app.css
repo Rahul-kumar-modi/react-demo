@@ -1,0 +1,29 @@
+
+button {
+  font-size: inherit;
+  margin-right: 1rem;
+  padding: .5rem 1rem;
+}
+
+input {
+  font-size: inherit;
+  padding: .5rem;
+}
+
+#reactApp,
+react-root {
+  font-size: larger;
+  line-height: 2.6;
+}
+
+body {
+  font-family: sans-serif;
+  margin: auto;
+  max-width: 32rem;
+  padding: 0 1rem;
+}
+
+:focus {
+  outline: 3px solid currentColor;
+  outline-offset: .25rem;
+}
