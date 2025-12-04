@@ -1,14 +1,13 @@
-// JSX.
-// https://reactalt.org/ -- 14-Mar-2025.
-// import 'react'; // v18.3.1 (was: 16.7.0)
-// import 'react-dom';
-// https://coreui.io/blog/how-to-set-focus-on-an-input-field-after-rendering-in-react/
-
 const { forwardRef, useImperativeHandle } = window.React;
 
+/**
+ * <VideoPullout> React Component (JSX).
+ *
+ * @see https://reactalt.org/ -- 14-Mar-2025.
+ */
 const VideoPullout = forwardRef(function VideoPullout (props, ref) {
   useImperativeHandle(ref, () => ({
-    open
+    open, close
   }));
 
   function open () {
@@ -25,6 +24,8 @@ const VideoPullout = forwardRef(function VideoPullout (props, ref) {
     firePulloutClosedEvent();
   }
 
+  /** Dispatch event on window - a non-React practice!
+   */
   function firePulloutClosedEvent () {
     window.dispatchEvent(new CustomEvent('pullout-closed'));
   }
@@ -33,6 +34,8 @@ const VideoPullout = forwardRef(function VideoPullout (props, ref) {
     return document.querySelector('#videoPullout');
   }
 
+  /* Native HTML <dialog> - built-in accessibility is overridden by React focus management.
+  */
   return (
     <dialog id='videoPullout'>
       <h2>Video pullout</h2>

@@ -1,21 +1,22 @@
-// JSX.
-// https://codepen.io/nfreear/pen/raeqVaV
-// https://reactalt.org/ -- 14-Mar-2025.
-// import 'react'; // v18.3.1 (was: 16.7.0)
-// import 'react-dom';
-// https://coreui.io/blog/how-to-set-focus-on-an-input-field-after-rendering-in-react/
-
 const { VideoPullout } = window;
 const { React, ReactDOM, alert } = window;
-const { Fragment, useRef, useEffect, useState } = React;
+const { useRef, useEffect, useState } = React;
 
 console.debug('React:', React.version, React);
 console.debug('ReactDOM:', ReactDOM);
 
-const root = ReactDOM.createRoot(document.getElementById('reactApp'));
+const rootElement = document.querySelector('react-root');
+console.assert(rootElement, 'rootElement');
+const root = ReactDOM.createRoot(rootElement);
 
+/**
+ * <FocusDemoApp> React Component (JSX).
+ *
+ * @see https://coreui.io/blog/how-to-set-focus-on-an-input-field-after-rendering-in-react/
+ * @see https://reactalt.org/ -- 14-Mar-2025.
+ */
 function FocusDemoApp () {
-  const version = React.version;
+  const { version } = React;
   const inputRef = useRef(null);
   const pulloutTriggerRef = useRef(null);
   const pulloutRef = useRef(null);
@@ -32,6 +33,8 @@ function FocusDemoApp () {
     setPulloutOpen(false);
   });
 
+  /** Accessibility: manage keyboard focus.
+   */
   function manageFocus () {
     if (pulloutOpen) {
       pulloutTriggerRef.current.focus();
@@ -55,8 +58,8 @@ function FocusDemoApp () {
   }
 
   return (
-    <Fragment>
-      <p>React version: {version}</p>
+    <>
+      <p>React version: <tt>{version}</tt></p>
       <p>
         <button onClick={brokenFocus}>Broken Focus</button>
       </p>
@@ -68,7 +71,7 @@ function FocusDemoApp () {
         <input ref={inputRef} aria-label='Type here' placeholder='Type here' />
         <button>Send</button>
       </p>
-    </Fragment>
+    </>
   );
 }
 

@@ -16,6 +16,14 @@ react-root {
   line-height: 2.6;
 }
 
+dialog {
+  min-width: 15rem;
+
+  h2 {
+    margin-top: 0;
+  }
+}
+
 body {
   font-family: sans-serif;
   margin: auto;
