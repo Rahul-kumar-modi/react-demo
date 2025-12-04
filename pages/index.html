@@ -1,11 +1,15 @@
 <!doctype html>
 <html lang="en">
+  <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<link rel="stylesheet" href="style/app.css">
 
 <title> Babel / React test </title>
 
 <react-root></react-root>
 
-<babel-script hidden with-react>
+<babel-script hidden with-react imports="a:b">
   const rootElem = document.querySelector('react-root');
   const root = ReactDOM.createRoot(rootElem);
 
@@ -16,7 +20,8 @@
 <script type="importmap">
 {
   "imports": {
-    "babel-script": "../src/BabelScriptElement.js"
+    "babel-script": "../src/BabelScriptElement.js",
+    "a:b": "src/ab.jsx"
   }
 }
 </script>

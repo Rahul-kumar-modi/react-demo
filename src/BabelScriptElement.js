@@ -2,6 +2,7 @@ const { customElements, HTMLElement } = window;
 
 /**
  *
+ * @customElement babel-script
  * @see https://babeljs.io/docs/babel-standalone
  * @see https://codepen.io/nfreear/pen/pvopJmj
  */
@@ -16,6 +17,10 @@ export class BabelScriptElement extends HTMLElement {
 
   get #withReact () { return this.hasAttribute('with-react'); }
 
+  get #importIds () {
+    return this.hasAttribute('imports') ? this.getAttribute('imports').split(/,[ ]*/) : [];
+  }
+
   async connectedCallback () {
     this.setAttribute('hidden', '');
     this.attachShadow({ mode: 'open' });
@@ -28,10 +33,16 @@ export class BabelScriptElement extends HTMLElement {
 
     this.#setGlobalErrorHandler();
 
-    const outputScript = this.#babelTransformToScript();
-    this.shadowRoot.appendChild(outputScript);
+    const scriptEls = this.#importSources.map(async ({ id, src }) => await this.#fetchAndTransform(id, src));
 
-    console.debug('babel-script:', bl, bl.target.src, this);
+    const innerScriptElem = await this.#babelTransformToScript(this.innerHTML);
+    scriptEls.push(innerScriptElem);
+
+    console.debug('Scripts:', scriptEls);
+
+    Promise.all(scriptEls).then(SCR => SCR.forEach(el => this.shadowRoot.appendChild(el)));
+
+    console.debug('babel-script:', this.#importSources, bl, bl.target.src, this);
   }
 
   #appendScript (src) {
@@ -44,14 +55,12 @@ export class BabelScriptElement extends HTMLElement {
     });
   }
 
-  #babelTransformToScript () {
-    console.assert(window.React, 'Expecting React global.');
-    console.assert(window.ReactDOM, 'Expecting ReactDOM global.');
-    console.assert(window.Babel, 'Expecting Babel global.');
+  async #babelTransformToScript (inputCode) {
+    this.#assertBabelEtc();
     const { Babel } = window;
 
     // var input = 'const getMessage = () => "Hello World";';
-    const output = Babel.transform(this.innerHTML, { presets: ['env', 'react'] }).code;
+    const output = Babel.transform(inputCode, { presets: ['env', 'react'] }).code;
 
     const scriptElem = document.createElement('script');
     scriptElem.type = 'module';
@@ -78,6 +87,41 @@ export class BabelScriptElement extends HTMLElement {
       });
       console.warn('Error event:', event);
     };
+  }
+
+  get #importSources () {
+    return this.#importIds.map((iid) => {
+      const found = this.#importMap.find(([id, src]) => id === iid);
+      return found ? { id: iid, src: found[1] } : { id: iid, src: null };
+    });
+  }
+
+  get #importMap () {
+    const elem = document.querySelector('script[ type = importmap ]');
+    const data = elem ? JSON.parse(elem.textContent) : null;
+    return data ? Object.entries(data.imports) : [];
+  }
+
+  async #fetchAndTransform (id, scriptUrl) {
+    const resp = await fetch(scriptUrl);
+    const code = resp.ok ? await resp.text() : null;
+    const elem = code ? await this.#babelTransformToScript(code) : this.#fetchError(resp);
+    elem.dataset.importId = id;
+    return elem;
+  }
+
+  #fetchError (resp) {
+    const elem = document.createElement('x-error');
+    elem.setAttribute('http-status', resp.status);
+    elem.setAttribute('url', resp.url);
+    console.error('Error fetching:', resp.status, resp.url, elem);
+    return elem;
+  }
+
+  #assertBabelEtc () {
+    console.assert(window.React, 'Expecting React global.');
+    console.assert(window.ReactDOM, 'Expecting ReactDOM global.');
+    console.assert(window.Babel, 'Expecting Babel global.');
   }
 }
 
