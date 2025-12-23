@@ -1,12 +1,14 @@
 const { customElements, HTMLElement } = window;
 
 /**
- *
- * @customElement babel-script
- * @see https://babeljs.io/docs/babel-standalone
- * @see https://codepen.io/nfreear/pen/pvopJmj
+ * <babel-script>
+ * - Supports JSX via Babel Standalone
+ * - Supports React via `with-react`
+ * - Supports import maps via `imports="a:b, c"`
  */
 export class BabelScriptElement extends HTMLElement {
+
+  /* CDN sources */
   get #js () {
     return {
       babel: 'https://unpkg.com/@babel/standalone@7.28.5/babel.min.js',
@@ -15,116 +17,113 @@ export class BabelScriptElement extends HTMLElement {
     };
   }
 
-  get #withReact () { return this.hasAttribute('with-react'); }
+  get #withReact () {
+    return this.hasAttribute('with-react');
+  }
 
+  /* Parse: imports="a:b, c" */
   get #importIds () {
-    return this.hasAttribute('imports') ? this.getAttribute('imports').split(/,[ ]*/) : [];
+    return this.hasAttribute('imports')
+      ? this.getAttribute('imports').split(/,\s*/).filter(Boolean)
+      : [];
+  }
+
+  /* Convert imports to ES module statements */
+  #getImportStatements () {
+    return this.#importIds.map(id => `import "${id}";`).join('\n');
   }
 
   async connectedCallback () {
     this.setAttribute('hidden', '');
     this.attachShadow({ mode: 'open' });
 
+    // Load React globals if requested
     if (this.#withReact) {
       await this.#appendScript(this.#js.react);
       await this.#appendScript(this.#js.reactDOM);
     }
-    const bl = await this.#appendScript(this.#js.babel);
+
+    // Load Babel
+    await this.#appendScript(this.#js.babel);
 
     this.#setGlobalErrorHandler();
+    this.#assertBabelEtc();
 
-    const scriptEls = this.#importSources.map(async ({ id, src }) => await this.#fetchAndTransform(id, src));
+    // Combine imports + user code
+    const finalCode = `
+${this.#getImportStatements()}
 
-    const innerScriptElem = await this.#babelTransformToScript(this.innerHTML);
-    scriptEls.push(innerScriptElem);
+${this.innerHTML}
+`;
 
-    console.debug('Scripts:', scriptEls);
-
-    Promise.all(scriptEls).then(SCR => SCR.forEach(el => this.shadowRoot.appendChild(el)));
-
-    console.debug('babel-script:', this.#importSources, bl, bl.target.src, this);
+    // Transform & execute
+    const scriptElem = await this.#babelTransformToScript(finalCode);
+    this.shadowRoot.appendChild(scriptElem);
   }
 
+  /* Append external script */
   #appendScript (src) {
     const scriptElem = document.createElement('script');
+    scriptElem.src = src;
+
     return new Promise((resolve, reject) => {
-      scriptElem.src = src;
-      scriptElem.onerror = (ev) => reject(ev);
-      scriptElem.onload = (ev) => resolve(ev);
+      scriptElem.onload = resolve;
+      scriptElem.onerror = reject;
       this.shadowRoot.appendChild(scriptElem);
     });
   }
 
+  /* Babel transform JSX → JS */
   async #babelTransformToScript (inputCode) {
-    this.#assertBabelEtc();
     const { Babel } = window;
 
-    // var input = 'const getMessage = () => "Hello World";';
-    const output = Babel.transform(inputCode, { presets: ['env', 'react'] }).code;
+    const output = Babel.transform(inputCode, {
+      presets: ['env', 'react']
+    }).code;
 
     const scriptElem = document.createElement('script');
     scriptElem.type = 'module';
-    scriptElem.dataset.output = true;
+    scriptElem.dataset.output = 'true';
     scriptElem.textContent = this.#wrapTryCatch(output);
+
     return scriptElem;
   }
 
+  /* Safe execution */
   #wrapTryCatch (code) {
     return `"use strict";
-  try {
-    ${code.replace(/^"use strict";\n/, '')}
-  } catch (ex) {
-    window.__bse_error(ex);
-    throw ex;
-  }`;
+try {
+${code.replace(/^"use strict";\n/, '')}
+} catch (ex) {
+  window.__bse_error(ex);
+  throw ex;
+}`;
   }
 
+  /* Error forwarding */
   #setGlobalErrorHandler () {
     window.__bse_error = (error) => {
-      const event = new CustomEvent('babel-script:error', {
-        bubbles: true,
-        detail: { error }
-      });
-      console.warn('Error event:', event);
+      this.dispatchEvent(
+        new CustomEvent('babel-script:error', {
+          bubbles: true,
+          detail: { error }
+        })
+      );
+      console.error('babel-script error:', error);
     };
   }
 
-  get #importSources () {
-    return this.#importIds.map((iid) => {
-      const found = this.#importMap.find(([id, src]) => id === iid);
-      return found ? { id: iid, src: found[1] } : { id: iid, src: null };
-    });
-  }
-
-  get #importMap () {
-    const elem = document.querySelector('script[ type = importmap ]');
-    const data = elem ? JSON.parse(elem.textContent) : null;
-    return data ? Object.entries(data.imports) : [];
-  }
-
-  async #fetchAndTransform (id, scriptUrl) {
-    const resp = await fetch(scriptUrl);
-    const code = resp.ok ? await resp.text() : null;
-    const elem = code ? await this.#babelTransformToScript(code) : this.#fetchError(resp);
-    elem.dataset.importId = id;
-    return elem;
-  }
-
-  #fetchError (resp) {
-    const elem = document.createElement('x-error');
-    elem.setAttribute('http-status', resp.status);
-    elem.setAttribute('url', resp.url);
-    console.error('Error fetching:', resp.status, resp.url, elem);
-    return elem;
-  }
-
+  /* Sanity checks */
   #assertBabelEtc () {
-    console.assert(window.React, 'Expecting React global.');
-    console.assert(window.ReactDOM, 'Expecting ReactDOM global.');
-    console.assert(window.Babel, 'Expecting Babel global.');
+    if (this.#withReact) {
+      console.assert(window.React, 'React not loaded');
+      console.assert(window.ReactDOM, 'ReactDOM not loaded');
+    }
+    console.assert(window.Babel, 'Babel not loaded');
   }
 }
 
+/* Register element */
 export default function defineBabelScriptElement () {
   customElements.define('babel-script', BabelScriptElement);
 }
